@@ -1,0 +1,108 @@
+# 应用配置
+app:
+  name: "信号无监督分析工具"
+  version: "1.0.0"
+  language: "zh_CN"
+
+# ============================================================
+# 预处理参数
+# ============================================================
+preprocessing:
+  detrend_method: "linear"
+  normalize_method: "minmax"       # minmax / zscore
+  overlap_ratio: 0.5               # 滑动窗口重叠率, 默认 50%
+  window_size: 1024                # 滑动窗口大小
+  # 启用的特征指标 (从 19 个特征中选择)
+  # 可选项: mean variance std kurtosis skewness rms crest_factor
+  #         impulse_factor margin_factor shape_factor peak min_val
+  #         peak_to_peak dominant_freq spectral_centroid spectral_bandwidth
+  #         low_energy_ratio mid_energy_ratio high_energy_ratio
+  enabled_features: []  # 空列表 = 全部启用
+
+# ============================================================
+# 算法默认参数
+# ============================================================
+algorithms:
+  # Isolation Forest 异常检测
+  isolation_forest:
+    n_estimators: 100
+    contamination: "auto"
+    max_samples: "auto"
+    random_state: 42
+    n_jobs: -1
+
+  # One-Class SVM 异常检测
+  one_class_svm:
+    nu: 0.05
+    kernel: "rbf"
+    gamma: "scale"
+    tol: 0.001
+
+  # 自动编码器异常检测
+  autoencoder:
+    hidden_layers: [64, 32, 16]     # 编码器隐藏层，解码器对称
+    epochs: 100
+    batch_size: 32
+    learning_rate: 0.001
+    threshold_percentile: 95        # 重构误差分位数阈值
+    validation_split: 0.2
+
+  # LOF 局部异常因子检测
+  lof:
+    n_neighbors: 20
+    contamination: 0.1
+    metric: "minkowski"
+
+  # Elliptic Envelope 椭圆包络检测
+  elliptic_envelope:
+    contamination: 0.1
+    support_fraction: null           # null = 自动选择
+    random_state: 42
+
+  # KMeans 聚类
+  kmeans:
+    n_clusters: 3
+    random_state: 42
+    n_init: 10
+    max_iter: 300
+
+  # DBSCAN 聚类
+  dbscan:
+    eps: 0.5
+    min_samples: 5
+    metric: "euclidean"
+
+  # GMM 高斯混合模型聚类
+  gmm:
+    n_components: 3
+    covariance_type: "full"
+    max_iter: 100
+    n_init: 5
+    random_state: 42
+
+# ============================================================
+# 可视化参数
+# ============================================================
+visualization:
+  max_display_points: 50000         # 超过此数量自动降采样
+  anomaly_alpha: 0.3               # 异常区域透明度
+  anomaly_color: "#ff4444"         # 异常区域颜色
+  spectrum_default_log_x: false
+  spectrum_default_log_y: false
+
+# ============================================================
+# 导出参数
+# ============================================================
+export:
+  csv_encoding: "utf-8-sig"
+  figure_dpi: 150
+  figure_format: "png"
+
+# ============================================================
+# 日志
+# ============================================================
+logging:
+  level: "INFO"
+  log_dir: "~/.signal_analyzer/logs"
+  max_bytes: 10485760               # 10MB
+  backup_count: 5

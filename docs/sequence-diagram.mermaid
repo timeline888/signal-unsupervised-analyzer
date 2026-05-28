@@ -1,0 +1,73 @@
+sequenceDiagram
+    actor User
+    participant ImportView
+    participant AppController
+    participant SignalIO
+    participant AnalysisModel
+    participant PreviewView
+    participant TimeDomainPlot
+    participant SpectrumPlot
+    participant ToolbarView
+    participant AnalysisController
+    participant Preprocessor
+    participant IsolationForestDetector
+    participant FeatureExtractor
+    participant KMeansClusterer
+    participant ResultView
+    participant ClusterView
+    participant HtmlReportGenerator
+
+    %% ── 阶段 1：导入 ──
+    rect rgb(240, 248, 255)
+        Note over User,AnalysisModel: 阶段 1 — 文件导入
+        User->>ImportView: 选择文件 (.mat/.csv/.txt)
+        ImportView->>AppController: import_files(filepaths)
+        AppController->>SignalIO: load_csv(filepath)
+        SignalIO-->>AppController: SignalData 实例
+        AppController->>AnalysisModel: add_signal(signal)
+        AnalysisModel-->>AppController: changed 信号
+        AppController->>PreviewView: set_signal(signal)
+        PreviewView->>TimeDomainPlot: plot(signal, channel=0)
+        PreviewView->>SpectrumPlot: plot_fft(signal, channel=0)
+    end
+
+    %% ── 阶段 2：异常检测 ──
+    rect rgb(255, 248, 240)
+        Note over User,ResultView: 阶段 2 — 异常检测
+        User->>ToolbarView: 选择检测算法 + 点击"检测"
+        ToolbarView->>AppController: run_detection("isolation_forest", params)
+        AppController->>AnalysisController: run_detection_async(detector, data)
+        AnalysisController->>Preprocessor: pipeline(data, steps)
+        Preprocessor-->>AnalysisController: processed_data
+        AnalysisController->>IsolationForestDetector: fit_predict(processed_data)
+        IsolationForestDetector-->>AnalysisController: labels, scores
+        AnalysisController-->>AppController: detection_finished(result)
+        AppController->>AnalysisModel: set_detection_result("isolation_forest", result)
+        AppController->>ResultView: update_results(result)
+        AppController->>TimeDomainPlot: add_anomaly_regions(anomaly_intervals)
+    end
+
+    %% ── 阶段 3：聚类 ──
+    rect rgb(240, 255, 240)
+        Note over User,ClusterView: 阶段 3 — 聚类分类
+        User->>ToolbarView: 选择聚类算法 + 点击"聚类"
+        ToolbarView->>AppController: run_clustering("kmeans", params)
+        AppController->>FeatureExtractor: extract_all(anomaly_data, fs)
+        FeatureExtractor-->>AppController: feature_matrix
+        AppController->>AnalysisController: run_clustering_async(clusterer, features)
+        AnalysisController->>KMeansClusterer: fit_predict(features)
+        KMeansClusterer-->>AnalysisController: labels
+        AnalysisController-->>AppController: clustering_finished(result)
+        AppController->>AnalysisModel: set_clustering_result("kmeans", result)
+        AppController->>ClusterView: plot_tsne(features, labels)
+    end
+
+    %% ── 阶段 4：报告 ──
+    rect rgb(255, 240, 255)
+        Note over User,HtmlReportGenerator: 阶段 4 — 报告生成
+        User->>ToolbarView: 点击"生成报告"
+        ToolbarView->>AppController: generate_report(save_path)
+        AppController->>HtmlReportGenerator: generate(model, save_path)
+        HtmlReportGenerator-->>AppController: report_path
+        AppController-->>User: 报告已保存提示
+    end

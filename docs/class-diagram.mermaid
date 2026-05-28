@@ -1,0 +1,309 @@
+classDiagram
+    direction TB
+
+    %% ── 核心数据层 ──
+    class SignalData {
+        +ndarray data
+        +float fs
+        +list~str~ channel_names
+        +ndarray time_axis
+        +dict metadata
+        +__init__(data, fs, channel_names, metadata)
+        +load_from_file(filepath)$ SignalData
+        +get_channel(idx) ndarray
+        +get_segment(start, end) SignalData
+        +downsample(factor) SignalData
+        +to_dataframe() DataFrame
+        +n_channels int
+        +n_samples int
+        +duration float
+    }
+
+    class SignalIO {
+        +load_mat(filepath)$ SignalData
+        +load_csv(filepath)$ SignalData
+        +load_txt(filepath)$ SignalData
+        +save_csv(data, filepath)$ void
+        +supported_formats()$ list~str~
+    }
+
+    class Preprocessor {
+        +dict config
+        +detrend(data, method) ndarray
+        +normalize(data, method) ndarray
+        +downsample(data, factor) ndarray
+        +pipeline(data, steps) ndarray
+        +get_default_config()$ dict
+    }
+
+    %% ── 算法层 ──
+    class BaseDetector {
+        <<abstract>>
+        +dict params
+        +ndarray labels_
+        +ndarray scores_
+        +fit(data) void*
+        +predict(data) ndarray*
+        +fit_predict(data) ndarray
+        +get_params() dict
+        +set_params(**kwargs) void
+    }
+
+    class IsolationForestDetector {
+        +int n_estimators
+        +float contamination
+        +fit(data) void
+        +predict(data) ndarray
+    }
+
+    class OneClassSVMDetector {
+        +str kernel
+        +float nu
+        +fit(data) void
+        +predict(data) ndarray
+    }
+
+    class AutoEncoderDetector {
+        +list~int~ hidden_dims
+        +float learning_rate
+        +int epochs
+        +int batch_size
+        +Module model_
+        +fit(data) void
+        +predict(data) ndarray
+        +get_reconstruction_error(data) ndarray
+    }
+
+    class BaseClusterer {
+        <<abstract>>
+        +dict params
+        +ndarray labels_
+        +ndarray centers_
+        +fit(features) void*
+        +predict(features) ndarray*
+        +fit_predict(features) ndarray
+        +get_params() dict
+        +set_params(**kwargs) void
+    }
+
+    class KMeansClusterer {
+        +int n_clusters
+        +fit(features) void
+        +predict(features) ndarray
+    }
+
+    class DBSCANClusterer {
+        +float eps
+        +int min_samples
+        +fit(features) void
+        +predict(features) ndarray
+    }
+
+    class FeatureExtractor {
+        +list~str~ feature_names
+        +extract_statistical(data) ndarray
+        +extract_fft(data, fs) ndarray
+        +extract_wavelet(data) ndarray
+        +extract_all(data, fs) ndarray
+        +get_feature_names() list~str~
+    }
+
+    %% ── 数据模型层 ──
+    class AnalysisModel {
+        +list~SignalData~ signals
+        +dict detection_results
+        +dict clustering_results
+        +str analysis_mode
+        +str granularity
+        +add_signal(SignalData) void
+        +remove_signal(idx) void
+        +set_detection_result(alg, result) void
+        +set_clustering_result(alg, result) void
+        +get_anomaly_indices() list
+        +clear() void
+        +changed QtCore.pyqtSignal
+    }
+
+    class ChannelModel {
+        +int n_channels
+        +int active_channel
+        +str analysis_mode
+        +list~str~ channel_labels
+        +set_mode(mode) void
+        +get_active_label() str
+        +mode_changed QtCore.pyqtSignal
+    }
+
+    class ProjectModel {
+        +str project_name
+        +datetime created_at
+        +list~str~ history
+        +save_session(path) void
+        +load_session(path) void
+    }
+
+    %% ── 视图层 ──
+    class MainWindow {
+        +NavigationBar nav_bar
+        +QStackedWidget workspace
+        +ImportView import_view
+        +PreviewView preview_view
+        +ToolbarView toolbar_view
+        +ResultView result_view
+        +ClusterView cluster_view
+        +ParamPanel param_panel
+        +StatusBar status_bar
+        +setup_ui() void
+        +switch_view(index) void
+        +show_status(msg, timeout) void
+    }
+
+    class NavigationBar {
+        +QPushButton btn_import
+        +QPushButton btn_preview
+        +QPushButton btn_analysis
+        +QPushButton btn_results
+        +QPushButton btn_cluster
+        +view_changed QtCore.pyqtSignal(int)
+    }
+
+    class ImportView {
+        +QListWidget file_list
+        +QPushButton btn_browse
+        +QPushButton btn_batch
+        +QComboBox channel_selector
+        +files_added QtCore.pyqtSignal(list)
+    }
+
+    class PreviewView {
+        +TimeDomainPlot time_plot
+        +SpectrumPlot spectrum_plot
+        +QSplitter splitter
+        +set_signal(SignalData) void
+    }
+
+    class TimeDomainPlot {
+        +FigureCanvas canvas
+        +plot(signal, channel_idx) void
+        +add_anomaly_regions(intervals, channel_idx) void
+        +set_cursor_line(x) void
+        +clear() void
+        +enable_zoom_pan() void
+    }
+
+    class SpectrumPlot {
+        +FigureCanvas canvas
+        +plot_fft(signal, channel_idx) void
+        +set_scale(log_x, log_y) void
+        +clear() void
+    }
+
+    class ToolbarView {
+        +QComboBox detector_selector
+        +QComboBox clusterer_selector
+        +QPushButton btn_preprocess
+        +QPushButton btn_detect
+        +QPushButton btn_cluster
+        +QPushButton btn_report
+        +QPushButton btn_export
+        +detect_requested QtCore.pyqtSignal(str)
+        +cluster_requested QtCore.pyqtSignal(str)
+        +report_requested QtCore.pyqtSignal()
+        +export_requested QtCore.pyqtSignal()
+    }
+
+    class ResultView {
+        +QTableWidget anomaly_table
+        +QFrame stats_cards
+        +update_results(detection_result) void
+        +update_stats(n_anomalies, ratio, segments) void
+    }
+
+    class ClusterView {
+        +FigureCanvas canvas
+        +QComboBox vis_method
+        +plot_tsne(features, labels) void
+        +plot_pca(features, labels) void
+        +highlight_cluster(cluster_id) void
+    }
+
+    class ParamPanel {
+        +QScrollArea param_area
+        +QFormLayout form_layout
+        +build_for_algorithm(alg_type, alg_name) void
+        +get_current_params() dict
+        +params_changed QtCore.pyqtSignal(dict)
+    }
+
+    class StatusBar {
+        +QLabel message_label
+        +QProgressBar progress
+        +show_message(msg, timeout) void
+        +show_progress(value) void
+    }
+
+    %% ── 控制器层 ──
+    class AppController {
+        +AnalysisModel model
+        +SignalIO io_handler
+        +Preprocessor preprocessor
+        +dict~str,BaseDetector~ detectors
+        +dict~str,BaseClusterer~ clusterers
+        +FeatureExtractor feature_extractor
+        +import_files(filepaths) void
+        +set_channel_mode(mode) void
+        +run_preprocessing(config) void
+        +run_detection(algorithm, params) void
+        +run_clustering(algorithm, params) void
+        +generate_report(filepath) void
+        +export_results(filepath) void
+    }
+
+    class AnalysisController {
+        +QThread worker_thread
+        +run_detection_async(detector, data) void
+        +run_clustering_async(clusterer, features) void
+        +detection_finished QtCore.pyqtSignal(dict)
+        +clustering_finished QtCore.pyqtSignal(dict)
+        +progress_updated QtCore.pyqtSignal(int)
+    }
+
+    class ExportController {
+        +export_detection_csv(model, filepath) void
+        +export_cluster_csv(model, filepath) void
+    }
+
+    class HtmlReportGenerator {
+        +Jinja2Environment env
+        +generate(model, filepath) void
+        +embed_figure_as_base64(fig) str
+        +render_section(template, context) str
+    }
+
+    %% ── 继承关系 ──
+    BaseDetector <|-- IsolationForestDetector
+    BaseDetector <|-- OneClassSVMDetector
+    BaseDetector <|-- AutoEncoderDetector
+    BaseClusterer <|-- KMeansClusterer
+    BaseClusterer <|-- DBSCANClusterer
+
+    %% ── 关联关系 ──
+    SignalData ..> SignalIO : «creates»
+    AnalysisModel o-- SignalData : contains
+    AppController --> AnalysisModel : owns
+    AppController --> SignalIO : uses
+    AppController --> Preprocessor : uses
+    AppController --> BaseDetector : manages
+    AppController --> BaseClusterer : manages
+    AppController --> FeatureExtractor : uses
+    AppController --> HtmlReportGenerator : uses
+    AppController --> AnalysisController : delegates
+    AppController --> ExportController : delegates
+    MainWindow --> AppController : observes
+    PreviewView --> SignalData : renders
+    TimeDomainPlot --> SignalData : renders
+    SpectrumPlot --> SignalData : renders
+    ResultView --> AnalysisModel : displays
+    ClusterView --> AnalysisModel : displays
+    ParamPanel --> BaseDetector : configures
+    ParamPanel --> BaseClusterer : configures

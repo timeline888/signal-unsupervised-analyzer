@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block header_title %}{{ title }}{% endblock %}
+{% block generated_time %}{{ generated_at }}{% endblock %}
+
+{% block content %}
+<!-- 信号概览 -->
+<div class="section">
+    <h2>📊 信号概览</h2>
+    <table class="info-table">
+        <tr>
+            <th>通道数</th>
+            <td>{{ signal_info.n_channels }}</td>
+            <th>采样率</th>
+            <td>{{ "%.2f"|format(signal_info.fs) }} Hz</td>
+        </tr>
+        <tr>
+            <th>总样本数</th>
+            <td>{{ "{:,}".format(signal_info.n_samples) }}</td>
+            <th>时长</th>
+            <td>{{ signal_info.duration }} s</td>
+        </tr>
+        <tr>
+            <th>通道名称</th>
+            <td colspan="3">{{ signal_info.channel_names | join(", ") }}</td>
+        </tr>
+    </table>
+</div>
+
+<!-- 时域波形 -->
+{% if time_plot %}
+<div class="section">
+    <h2>📈 时域波形</h2>
+    <img class="plot-image" src="{{ time_plot }}" alt="时域波形图">
+</div>
+{% endif %}
+
+<!-- 频谱分析 -->
+{% if spectrum_plot %}
+<div class="section">
+    <h2>📡 频谱分析</h2>
+    <img class="plot-image" src="{{ spectrum_plot }}" alt="频谱图">
+</div>
+{% endif %}
+
+<!-- 异常检测结果 -->
+{% if detection_summary %}
+<div class="section">
+    <h2>🔍 异常检测结果</h2>
+    <table class="detection-table">
+        <thead>
+            <tr>
+                <th>信号</th>
+                <th>通道</th>
+                <th>总点数</th>
+                <th>异常点数</th>
+                <th>异常比例</th>
+                <th>算法</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in detection_summary %}
+            <tr>
+                <td>{{ item.signal_id }}</td>
+                <td>{{ item.channel }}</td>
+                <td>{{ "{:,}".format(item.total_points) }}</td>
+                <td class="anomaly-high">{{ item.anomaly_count }}</td>
+                <td class="{% if item.anomaly_ratio != '0%' %}anomaly-high{% endif %}">
+                    {{ item.anomaly_ratio }}
+                </td>
+                <td>{{ item.algorithm }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<!-- 聚类可视化 -->
+{% if cluster_plot %}
+<div class="section">
+    <h2>🎨 聚类分析可视化</h2>
+    <img class="plot-image" src="{{ cluster_plot }}" alt="聚类可视化">
+</div>
+{% endif %}
+
+<!-- 参数摘要 -->
+{% if params %}
+<div class="section">
+    <h2>⚙️ 参数摘要</h2>
+    {% if params.preprocessing %}
+    <h3>预处理参数</h3>
+    <div class="params-grid">
+        <div class="param-card">
+            <div class="param-title">预处理</div>
+            {% for key, value in params.preprocessing.items() %}
+            <div class="param-item">
+                <span class="param-key">{{ key }}</span>
+                <span class="param-value">{{ value }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if params.detection %}
+    <h3>检测参数</h3>
+    <div class="params-grid">
+        <div class="param-card">
+            <div class="param-title">检测算法</div>
+            {% for key, value in params.detection.items() %}
+            <div class="param-item">
+                <span class="param-key">{{ key }}</span>
+                <span class="param-value">{{ value }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
