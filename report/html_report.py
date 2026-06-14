@@ -23,6 +23,7 @@ class ReportContext:
     spectrum_figure: Any = None
     cluster_figure: Any = None
     params_summary: dict[str, Any] | None = None
+    feature_contribution: list[dict[str, Any]] = field(default_factory=list)
 
 
 class HtmlReportGenerator:
@@ -115,6 +116,7 @@ class HtmlReportGenerator:
             spectrum_plot=spectrum_img,
             cluster_plot=cluster_img,
             detection_summary=detection_summary,
+            feature_contribution=ctx.feature_contribution[:10],
             params=ctx.params_summary or {},
         )
 

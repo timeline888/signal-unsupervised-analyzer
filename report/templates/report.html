@@ -85,6 +85,33 @@
 </div>
 {% endif %}
 
+<!-- 特征贡献度排名 -->
+{% if feature_contribution %}
+<div class="section">
+    <h2>🏷️ 特征贡献度排名</h2>
+    <table class="detection-table">
+        <thead>
+            <tr>
+                <th>排名</th>
+                <th>特征</th>
+                <th>Key</th>
+                <th>贡献度</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in feature_contribution %}
+            <tr>
+                <td>{{ item.rank }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.key }}</td>
+                <td>{{ "%.4f"|format(item.score) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
 <!-- 参数摘要 -->
 {% if params %}
 <div class="section">

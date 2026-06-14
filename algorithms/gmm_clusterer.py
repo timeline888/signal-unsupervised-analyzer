@@ -21,7 +21,7 @@ class GMMClusterer(BaseClusterer):
     特点：
     - **概率聚类**：每个样本输出属于各簇的概率（软分配）
     - 簇形状为椭圆（完整协方差矩阵），比 KMeans（球形）更灵活
-    - 通过 BIC/AIC 可自动选择最优簇数
+    - 输出 BIC/AIC，辅助比较不同 n_components 的模型
     - 对初始值敏感，建议多次随机重启（n_init）
     """
 

@@ -140,8 +140,8 @@ def apply_global_stylesheet(app: QApplication) -> None:
 
 def main():
     """应用程序主入口"""
-    # 初始化日志（日志目录设为项目根目录下的 logs/）
-    setup_logging(log_dir="logs")
+    # 初始化日志（日志目录设为项目根目录下的 logs/，用绝对路径避免从其他目录运行时权限问题）
+    setup_logging(log_dir=os.path.join(_PROJECT_ROOT, "logs"))
 
     # 加载配置
     settings = Settings()

@@ -65,6 +65,16 @@ class TestFeatureExtractor:
         assert features.shape == (1, 13)
         np.testing.assert_array_equal(features[0], np.zeros(13))
 
+    def test_extract_statistical_constant_signal_is_finite(self):
+        """常量窗口的峰度/偏度应回退为有限值"""
+        data = np.ones(256)
+        features = FeatureExtractor.extract_statistical(data)
+        assert features.shape == (1, 13)
+        assert not np.any(np.isnan(features))
+        assert not np.any(np.isinf(features))
+        assert features[0, FEATURE_REGISTRY["kurtosis"]["index"]] == 0.0
+        assert features[0, FEATURE_REGISTRY["skewness"]["index"]] == 0.0
+
     def test_extract_fft_shape(self):
         """FFT 特征维度"""
         data = np.random.default_rng(42).normal(0, 1, (5, 256))
@@ -113,6 +123,24 @@ class TestFeatureExtractor:
         assert len(names) == 19
         assert "均值" in names
         assert "主导频率" in names
+
+    def test_enabled_feature_order_and_contribution_labels(self):
+        """特征子集应保持用户选择顺序，贡献度标签应与列一致"""
+        fe = FeatureExtractor(
+            window_size=16,
+            overlap_ratio=0.5,
+            enabled_features=["rms", "kurtosis"],
+        )
+        features = fe.extract_all(np.arange(64, dtype=float), fs=1000.0)
+        assert fe.enabled_features == ["rms", "kurtosis"]
+        assert features.shape[1] == 2
+
+        contribution = FeatureExtractor.compute_contribution(
+            features,
+            method="variance",
+            feature_keys=fe.enabled_features,
+        )
+        assert {item["key"] for item in contribution} == {"rms", "kurtosis"}
 
     def test_with_sine_signal(self):
         """用正弦波信号测试完整特征提取流程"""

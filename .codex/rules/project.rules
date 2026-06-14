@@ -1,0 +1,15 @@
+# Project_004_signal-unsupervised-analyzer
+#
+# 项目定位：旋转机械振动信号无监督异常检测、聚类分析和 HTML 报告生成工具。
+#
+# 语言/框架：
+#   - 主语言：Python
+#   - 关键依赖：requirements.txt
+#
+# 入口文件：以 README.md 中快速开始说明和项目源码为准
+#
+# 关键约定：
+#   - 代码任务先读 README.md、requirements.txt 和真实源码结构
+#   - 保留原 Git 历史与原 WorkBuddy 项目元数据
+#   - 新增输出统一放在本项目目录或 D:\codex_project 子目录
+

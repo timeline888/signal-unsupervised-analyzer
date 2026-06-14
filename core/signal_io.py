@@ -60,16 +60,12 @@ class SignalIO:
         if not arrays:
             raise ValueError(f".mat 文件中未找到有效的数值数组: {filepath}")
 
-        # 选择样本数最多的变量作为主数据
-        main_key = max(arrays, key=lambda k: arrays[k].shape[-1])
-        data = arrays[main_key]
-
-        # 确保为 2D
-        if data.ndim == 1:
-            data = data.reshape(1, -1)
+        # 选择有效样本数最多的变量作为主数据，再统一成 (n_channels, n_samples)
+        main_key = max(arrays, key=lambda k: np.asarray(arrays[k]).size)
+        data = self._normalize_mat_signal_array(arrays[main_key])
 
         # 尝试获取采样率
-        fs = float(mat_data.get("fs", mat_data.get("Fs", mat_data.get("sampling_rate", 1.0))))
+        fs = self._extract_scalar(mat_data, ("fs", "Fs", "sampling_rate"), 1.0)
 
         # 尝试获取通道名称
         ch_names_raw = mat_data.get("channel_names", mat_data.get("ch_names", None))
@@ -86,6 +82,35 @@ class SignalIO:
 
         logger.info(f"加载 .mat 文件: {filepath}，变量: {main_key}，形状: {data.shape}")
         return data, fs, ch_names, metadata
+
+    @staticmethod
+    def _extract_scalar(mapping: dict, keys: tuple[str, ...], default: float) -> float:
+        """从 MATLAB 字典中提取标量值，兼容 scipy/h5py 的 ndarray 包装。"""
+        for key in keys:
+            if key not in mapping:
+                continue
+            arr = np.asarray(mapping[key]).squeeze()
+            if arr.size == 1:
+                return float(arr.reshape(-1)[0])
+        return float(default)
+
+    @staticmethod
+    def _normalize_mat_signal_array(data: np.ndarray) -> np.ndarray:
+        """将 MATLAB 数组规范成 (n_channels, n_samples)。"""
+        arr = np.asarray(data)
+        if arr.ndim == 1:
+            return arr.reshape(1, -1)
+        if arr.ndim != 2:
+            raise ValueError(f"MAT 数组维度必须为 1 或 2，当前维度: {arr.ndim}")
+
+        rows, cols = arr.shape
+        if rows == 1 or cols == 1:
+            return arr.reshape(1, -1)
+
+        # MATLAB/CSV 常见形式是 (n_samples, n_channels)，当列数明显更少时转置。
+        if rows > cols and cols <= 16:
+            return arr.T
+        return arr
 
     def _load_mat_v73(self, filepath: str) -> dict[str, np.ndarray]:
         """加载 MATLAB v7.3 格式文件 (HDF5)"""

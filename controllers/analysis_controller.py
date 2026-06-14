@@ -84,12 +84,22 @@ class _AnalysisWorker(QObject):
         labels = self._algorithm.fit_predict(self._data)
         self.progress.emit(80)
 
+        probabilities = None
+        if hasattr(self._algorithm, "predict_proba"):
+            try:
+                probabilities = self._algorithm.predict_proba(self._data)
+            except Exception as exc:
+                logger.debug("Clusterer probability output unavailable: %s", exc)
+
         return {
             "_task_type": "clustering",
             "labels": labels,
             "algorithm": self._context.get("algorithm", "unknown"),
             "n_clusters": getattr(self._algorithm, "n_clusters_", 0),
             "params": self._algorithm.get_params() if hasattr(self._algorithm, "get_params") else {},
+            "probabilities": probabilities,
+            "bic": getattr(self._algorithm, "bic", None),
+            "aic": getattr(self._algorithm, "aic", None),
             **self._context,
         }
 

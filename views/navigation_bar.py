@@ -5,6 +5,7 @@ from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtGui import QIcon, QFont
 
 from utils.constants import NAV_ITEMS
+from utils.i18n import _
 
 
 class NavigationBar(QWidget):
@@ -95,3 +96,9 @@ class NavigationBar(QWidget):
         if 0 <= index < len(self._buttons):
             self._buttons[index].setChecked(True)
             self.page_changed.emit(index)  # 通知 MainWindow 切换 stacked widget
+
+    def retranslate_ui(self) -> None:
+        """刷新所有按钮文本（语言切换时调用）"""
+        for idx, item in enumerate(NAV_ITEMS):
+            if idx < len(self._buttons):
+                self._buttons[idx].setText(_(item["label"]))

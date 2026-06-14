@@ -7,6 +7,7 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
+from matplotlib.patches import Rectangle
 
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
 
@@ -35,6 +36,8 @@ class TimeDomainPlot(QWidget):
         self._anomaly_intervals: list[tuple[float, float]] = []
         self._anomaly_color: str = "#ff4444"
         self._anomaly_alpha: float = 0.3
+        # 追踪已添加的 axvspan 补丁，避免多次调用累积
+        self._anomaly_patches: list[Rectangle] = []
 
         self._setup_ui()
 
@@ -70,6 +73,9 @@ class TimeDomainPlot(QWidget):
 
         self._signal_data = signal_data
         self._current_channel = channel_idx
+        # ★ 核心修复：加载新数据时清除旧异常区间，避免跨数据残留
+        self._anomaly_intervals.clear()
+        self._remove_anomaly_patches()
         self._axes.clear()
 
         data = signal_data.get_channel(channel_idx)
@@ -88,18 +94,15 @@ class TimeDomainPlot(QWidget):
             time = time_smooth[::step]
             logger.debug(f"时域图降采样: {n_samples} → {len(data)} 点 (step={step}, window={window})")
 
-        self._axes.plot(time, data, linewidth=0.8, color="#4a90d9", label=signal_data.channel_names[channel_idx])
+        self._axes.plot(time, data, linewidth=0.8, color="#4a90d9",
+                        label=signal_data.channel_names[channel_idx])
 
-        # 基于数据显式锁定 Y 轴范围（避免 axvspan 等标注干扰 autoscale）
-        raw_data = signal_data.get_channel(channel_idx)
-        if len(raw_data) > 0:
-            y_min, y_max = float(np.min(raw_data)), float(np.max(raw_data))
-            y_span = y_max - y_min
-            margin = y_span * 0.05 if y_span > 0 else abs(y_max) * 0.05
-            self._axes.set_ylim(y_min - margin, y_max + margin)
+        # ★ 不再在 plot() 中调用 _redraw_anomalies()
+        # 异常区间只能通过 add_anomaly_regions() 添加，
+        # 避免旧检测结果在新数据加载后残留
 
-        # 标注异常区间
-        self._redraw_anomalies()
+        # 锁定 Y 轴范围（基于原始数据，防止任何标注干扰 autoscale）
+        self._relock_ylim()
 
         self._axes.set_xlabel("时间 (s)")
         self._axes.set_ylabel("幅值")
@@ -107,11 +110,19 @@ class TimeDomainPlot(QWidget):
         self._axes.grid(True, alpha=0.3)
         self._axes.legend(loc="upper right", fontsize=9)
 
-        self._canvas.draw()
+        # padding 给顶部留足标注空间
+        top_padding = self._calc_top_padding()
+        if top_padding > 0:
+            ylo, yhi = self._axes.get_ylim()
+            self._axes.set_ylim(ylo, yhi + top_padding)
+
+        self._canvas.draw_idle()
 
     def add_anomaly_regions(self, intervals: list[tuple[float, float]],
                             channel_idx: int = 0) -> None:
         """添加异常区域标注
+
+        每次调用会先清理旧标注，避免累积叠加。
 
         Args:
             intervals: 异常区间列表 [(start_sec, end_sec), ...]
@@ -119,24 +130,79 @@ class TimeDomainPlot(QWidget):
         """
         self._anomaly_intervals = list(intervals)
         if self._signal_data is not None and channel_idx == self._current_channel:
+            # 先清理旧补丁
+            self._remove_anomaly_patches()
+            # 重新标注
             self._redraw_anomalies()
-            self._canvas.draw()
+            # 重新锁定 Y 轴，防止 axvspan 标注触发 autoscale 撑歪 Y 轴
+            self._relock_ylim()
+            # 顶部留标注空间
+            top_padding = self._calc_top_padding()
+            if top_padding > 0:
+                ylo, yhi = self._axes.get_ylim()
+                self._axes.set_ylim(ylo, yhi + top_padding)
+            self._canvas.draw_idle()
+
+    def _remove_anomaly_patches(self) -> None:
+        """移除所有旧的 axvspan 补丁"""
+        for patch in self._anomaly_patches:
+            try:
+                patch.remove()
+            except ValueError:
+                pass  # 补丁可能已被 _axes.clear() 移除
+        self._anomaly_patches.clear()
+
+    def _relock_ylim(self) -> None:
+        """重新锁定 Y 轴范围（基于原始数据，防止标注干扰）"""
+        if self._signal_data is None:
+            return
+        raw_data = self._signal_data.get_channel(self._current_channel)
+        if len(raw_data) > 0:
+            y_min, y_max = float(np.min(raw_data)), float(np.max(raw_data))
+            y_span = y_max - y_min
+            margin = y_span * 0.05 if y_span > 0 else abs(y_max) * 0.05
+            self._axes.set_ylim(y_min - margin, y_max + margin)
+
+    def _calc_top_padding(self) -> float:
+        """如果有异常区域需要标注，计算顶部留白"""
+        if not self._anomaly_intervals:
+            return 0.0
+        if self._signal_data is None:
+            return 0.0
+        raw_data = self._signal_data.get_channel(self._current_channel)
+        if len(raw_data) == 0:
+            return 0.0
+        y_max = float(np.max(raw_data))
+        y_min = float(np.min(raw_data))
+        y_span = y_max - y_min
+        if y_span <= 0:
+            y_span = abs(y_max) if abs(y_max) > 0 else 1.0
+        return y_span * 0.15  # 顶部额外 15% 留白给异常区标注
 
     def _redraw_anomalies(self) -> None:
-        """在当前轴上重绘异常区域"""
+        """在当前轴上重绘异常区域（不清除已有波形）"""
         for start, end in self._anomaly_intervals:
-            self._axes.axvspan(
+            patch = self._axes.axvspan(
                 start, end,
                 alpha=self._anomaly_alpha,
                 color=self._anomaly_color,
-                label="_anomaly" if start == self._anomaly_intervals[0][0] else "",
             )
+            self._anomaly_patches.append(patch)
+
+    def clear_anomaly_regions(self) -> None:
+        """仅清除异常区域标注（保留波形）"""
+        self._anomaly_intervals.clear()
+        self._remove_anomaly_patches()
+        # 恢复 Y 轴（去掉异常标注的留白）
+        self._relock_ylim()
+        self._canvas.draw_idle()
 
     def clear(self) -> None:
         """清除图表"""
         self._axes.clear()
         self._anomaly_intervals.clear()
-        self._canvas.draw()
+        self._anomaly_patches.clear()
+        self._canvas.draw_idle()
 
     @property
     def figure(self) -> Figure:

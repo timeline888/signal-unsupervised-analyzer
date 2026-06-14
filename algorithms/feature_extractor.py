@@ -1,7 +1,6 @@
 """信号特征提取器"""
 
 import logging
-from typing import Optional
 
 import numpy as np
 from scipy import stats as scipy_stats
@@ -123,9 +122,13 @@ class FeatureExtractor:
             max_val = np.max(x)
             p2p_val = max_val - min_val  # 峰峰值 = max(x) - min(x)，非 max(|x|) - min(x)
 
-            # 峰度和偏度
-            kurtosis = float(scipy_stats.kurtosis(x))
-            skewness = float(scipy_stats.skew(x))
+            # 常量窗口的高阶矩没有统计意义，scipy 会返回 nan。
+            if std_val <= 1e-12:
+                kurtosis = 0.0
+                skewness = 0.0
+            else:
+                kurtosis = float(scipy_stats.kurtosis(x))
+                skewness = float(scipy_stats.skew(x))
 
             # 峰值因子
             crest_factor = peak_val / rms_val if rms_val > 1e-10 else 0.0
@@ -140,11 +143,12 @@ class FeatureExtractor:
             # 波形因子
             shape_factor = rms_val / (np.mean(np.abs(x)) + 1e-10)
 
-            features_list.append(np.array([
+            row_features = np.array([
                 mean_val, var_val, std_val, kurtosis, skewness,
                 rms_val, crest_factor, impulse_factor, margin_factor,
                 shape_factor, peak_val, min_val, p2p_val,
-            ]))
+            ])
+            features_list.append(np.nan_to_num(row_features, nan=0.0, posinf=0.0, neginf=0.0))
 
         return np.array(features_list)
 
@@ -262,9 +266,9 @@ class FeatureExtractor:
                 self._enabled_indices = None
             else:
                 self._enabled_features = valid
-                self._enabled_indices = sorted(
+                self._enabled_indices = [
                     FEATURE_REGISTRY[k]["index"] for k in valid
-                )
+                ]
                 if len(valid) < N_FEATURES:
                     logger.info(
                         f"特征选择: {len(valid)}/{N_FEATURES} 个启用 → "
@@ -309,6 +313,7 @@ class FeatureExtractor:
         features: np.ndarray,
         labels: np.ndarray | None = None,
         method: str = "variance",
+        feature_keys: list[str] | None = None,
     ) -> list[dict]:
         """计算特征贡献度排名
 
@@ -321,19 +326,23 @@ class FeatureExtractor:
             features: 特征矩阵 (n_samples, n_features)
             labels: 聚类/检测标签（-1=噪声），variance 方法可省略
             method: 计算方法
+            feature_keys: 与 features 列顺序一致的特征 key。None 表示完整 19 维默认顺序。
 
         Returns:
             贡献度列表，按贡献度降序排列：
             [{key, name, score, rank}, ...]
         """
         n_features = features.shape[1]
-        enabled = cls.get_all_feature_keys()
-        if n_features < len(enabled):
+        enabled = list(feature_keys) if feature_keys else cls.get_all_feature_keys()
+        if len(enabled) != n_features:
             logger.warning(
-                f"特征矩阵列数 ({n_features}) != 注册表特征数 ({len(enabled)})，"
-                f"将截取前 {n_features} 列"
+                f"特征矩阵列数 ({n_features}) != 特征 key 数 ({len(enabled)})，"
+                "将按可匹配列数截断"
             )
-            enabled = enabled[:n_features]
+            if len(enabled) < n_features:
+                enabled = enabled + [f"feature_{i + 1}" for i in range(len(enabled), n_features)]
+            else:
+                enabled = enabled[:n_features]
 
         scores: list[tuple[str, float]] = []
 

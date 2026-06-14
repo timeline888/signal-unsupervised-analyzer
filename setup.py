@@ -21,6 +21,18 @@ setup(
         "console_scripts": [
             "signal-analyzer=main:main",
         ],
+        "signal_analyzer.detectors": [
+            "isolation_forest = algorithms.isolation_forest:IsolationForestDetector",
+            "one_class_svm = algorithms.one_class_svm:OneClassSVMDetector",
+            "autoencoder = algorithms.autoencoder_detector:AutoEncoderDetector",
+            "lof = algorithms.lof_detector:LOFDetector",
+            "elliptic_envelope = algorithms.elliptic_envelope:EllipticEnvelopeDetector",
+        ],
+        "signal_analyzer.clusterers": [
+            "kmeans = algorithms.kmeans_clusterer:KMeansClusterer",
+            "dbscan = algorithms.dbscan_clusterer:DBSCANClusterer",
+            "gmm = algorithms.gmm_clusterer:GMMClusterer",
+        ],
     },
     classifiers=[
         "Programming Language :: Python :: 3.10",

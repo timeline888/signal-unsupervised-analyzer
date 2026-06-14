@@ -16,6 +16,8 @@ def setup_logging(log_dir: str | None = None, level: str = "INFO") -> None:
     if log_dir is None:
         log_dir = os.path.expanduser("~/.signal_analyzer/logs")
 
+    # 转为绝对路径，避免相对路径依赖当前工作目录
+    log_dir = os.path.abspath(log_dir)
     log_path = Path(log_dir)
     log_path.mkdir(parents=True, exist_ok=True)
 

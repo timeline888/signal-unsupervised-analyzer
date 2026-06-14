@@ -1,3 +1,32 @@
+# Project_004 — signal-unsupervised-analyzer
+
+## Codex 迁移标准信息
+
+### 项目目的
+
+迁移 WorkBuddy 中的信号无监督分析工具，作为旋转机械振动信号异常检测、聚类分析和报告生成的继续开发项目。
+
+### 技术栈
+
+- Python
+- 信号处理 / 机器学习 / 可视化
+- 原项目依赖以 `requirements.txt` 为准
+
+### 运行方式
+
+```powershell
+cd D:\codex_project\Project_004_signal-unsupervised-analyzer
+pip install -r requirements.txt
+```
+
+### 迁移记录
+
+- 来源：`D:\workBuddy\signal-unsupervised-analyzer`
+- 迁移日期：2026-06-14
+- 迁移方式：复制迁移，原目录保留不动
+
+---
+
 # 🔧 信号无监督分析工具
 
 > 旋转机械振动信号的智能诊断助手 — 自动发现异常 + 模式聚类，无需标注数据
@@ -25,7 +54,7 @@
 ## 🧠 核心功能
 
 ### 1. 数据导入
-- 支持 `.mat` `.csv` `.txt` `.wav` `.parquet` 格式
+- 支持 `.mat` `.csv` `.txt` `.wav` 格式
 - 支持多通道信号，可单通道/批量导入
 - 自动解析采样率、通道名称等元信息
 

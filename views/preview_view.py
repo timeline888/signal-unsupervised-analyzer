@@ -336,6 +336,10 @@ class PreviewView(QWidget):
         """
         self._time_plot.add_anomaly_regions(intervals, self._current_channel)
 
+    def clear_anomaly_regions(self) -> None:
+        """清除时域图上的异常区域标注（保留波形）"""
+        self._time_plot.clear_anomaly_regions()
+
     def clear(self) -> None:
         """清除所有图表"""
         self._time_plot.clear()

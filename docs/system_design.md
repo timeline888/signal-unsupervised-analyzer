@@ -91,10 +91,13 @@ signal_unsupervised_analyzer/
 │   ├── isolation_forest.py              # IsolationForestDetector
 │   ├── one_class_svm.py                 # OneClassSVMDetector
 │   ├── autoencoder_detector.py          # AutoEncoderDetector (P1)
+│   ├── lof_detector.py                  # LOFDetector
+│   ├── elliptic_envelope.py             # EllipticEnvelopeDetector
 │   ├── base_clusterer.py                # BaseClusterer — 聚类器抽象基类
 │   ├── kmeans_clusterer.py              # KMeansClusterer (P1)
 │   ├── dbscan_clusterer.py              # DBSCANClusterer (P1)
-│   └── feature_extractor.py            # FeatureExtractor — 特征提取
+│   ├── gmm_clusterer.py                 # GMMClusterer
+│   └── feature_extractor.py             # FeatureExtractor — 特征提取
 │
 ├── models/
 │   ├── __init__.py
@@ -501,10 +504,10 @@ sequenceDiagram
         Note over User,ResultView: 阶段 2 — 异常检测
         User->>ToolbarView: 选择检测算法 + 点击"检测"
         ToolbarView->>AppController: run_detection("isolation_forest", params)
-        AppController->>AnalysisController: run_detection_async(detector, data)
-        AnalysisController->>Preprocessor: pipeline(data, steps)
-        Preprocessor-->>AnalysisController: processed_data
-        AnalysisController->>IsolationForestDetector: fit_predict(processed_data)
+        AppController->>FeatureExtractor: extract_all(channel_data, fs)
+        FeatureExtractor-->>AppController: feature_matrix
+        AppController->>AnalysisController: run_detection_async(detector, feature_matrix)
+        AnalysisController->>IsolationForestDetector: fit_predict(feature_matrix)
         IsolationForestDetector-->>AnalysisController: labels, scores
         AnalysisController-->>AppController: detection_finished(result)
         AppController->>AnalysisModel: set_detection_result("isolation_forest", result)
@@ -517,7 +520,7 @@ sequenceDiagram
         Note over User,ClusterView: 阶段 3 — 聚类分类
         User->>ToolbarView: 选择聚类算法 + 点击"聚类"
         ToolbarView->>AppController: run_clustering("kmeans", params)
-        AppController->>FeatureExtractor: extract_all(anomaly_data, fs)
+        AppController->>FeatureExtractor: extract_all(channel_data, fs)
         FeatureExtractor-->>AppController: feature_matrix
         AppController->>AnalysisController: run_clustering_async(clusterer, features)
         AnalysisController->>KMeansClusterer: fit_predict(features)
@@ -631,10 +634,10 @@ PyYAML>=6.0,<7.0
 |------|------|
 | **Task ID** | T03 |
 | **Task Name** | 核心算法层（异常检测 + 聚类 + 特征提取） |
-| **Source Files** | `algorithms/__init__.py`, `algorithms/base_detector.py`, `algorithms/isolation_forest.py`, `algorithms/one_class_svm.py`, `algorithms/autoencoder_detector.py`, `algorithms/base_clusterer.py`, `algorithms/kmeans_clusterer.py`, `algorithms/dbscan_clusterer.py`, `algorithms/feature_extractor.py` |
+| **Source Files** | `algorithms/__init__.py`, `algorithms/base_detector.py`, `algorithms/isolation_forest.py`, `algorithms/one_class_svm.py`, `algorithms/autoencoder_detector.py`, `algorithms/lof_detector.py`, `algorithms/elliptic_envelope.py`, `algorithms/base_clusterer.py`, `algorithms/kmeans_clusterer.py`, `algorithms/dbscan_clusterer.py`, `algorithms/gmm_clusterer.py`, `algorithms/feature_extractor.py` |
 | **Dependencies** | T02 |
-| **Priority** | P0（IsolationForest + OneClassSVM + FeatureExtractor 为 P0），P1（AutoEncoder + KMeans + DBSCAN 为 P1） |
-| **描述** | 实现无监督异常检测与聚类算法封装。`BaseDetector`：抽象基类，定义 `fit`/`predict`/`fit_predict` 统一接口，`labels_` 和 `scores_` 属性。`IsolationForestDetector`：封装 sklearn IsolationForest，支持 contamination 和 n_estimators 参数。`OneClassSVMDetector`：封装 sklearn OneClassSVM，支持 kernel 和 nu 参数。`AutoEncoderDetector`（P1）：PyTorch 实现，3 层编码器-解码器，基于重构误差阈值判定异常。`BaseClusterer`：抽象基类，定义聚类统一接口。`KMeansClusterer`（P1）：封装 sklearn KMeans。`DBSCANClusterer`（P1）：封装 sklearn DBSCAN。`FeatureExtractor`：提取统计特征（均值、方差、峰度、偏度、RMS）+ FFT 特征（主导频率、频谱质心、频带能量比），用于聚类输入。所有算法类独立于 PyQt，仅依赖 NumPy/sklearn/PyTorch。 |
+| **Priority** | P0（IsolationForest + OneClassSVM + FeatureExtractor 为 P0），P1（AutoEncoder + LOF + EllipticEnvelope + KMeans + DBSCAN + GMM 为 P1） |
+| **描述** | 实现无监督异常检测与聚类算法封装。`BaseDetector`：抽象基类，定义 `fit`/`predict`/`fit_predict` 统一接口，`labels_` 和 `scores_` 属性。`IsolationForestDetector`：封装 sklearn IsolationForest，支持 contamination 和 n_estimators 参数。`OneClassSVMDetector`：封装 sklearn OneClassSVM，支持 kernel 和 nu 参数。`AutoEncoderDetector`（P1）：PyTorch 实现，基于重构误差阈值判定异常。`LOFDetector`：封装 sklearn LocalOutlierFactor。`EllipticEnvelopeDetector`：封装 sklearn EllipticEnvelope。`BaseClusterer`：抽象基类，定义聚类统一接口。`KMeansClusterer`（P1）：封装 sklearn KMeans。`DBSCANClusterer`（P1）：封装 sklearn DBSCAN。`GMMClusterer`：封装 sklearn GaussianMixture，输出概率矩阵、BIC 和 AIC。`FeatureExtractor`：提取 13 个时域特征 + 6 个频域特征，形成 19 维特征矩阵，用于检测和聚类输入。所有算法类独立于 PyQt，仅依赖 NumPy/sklearn/PyTorch。 |
 
 ---
 
@@ -657,10 +660,10 @@ PyYAML>=6.0,<7.0
 |------|------|
 | **Task ID** | T05 |
 | **Task Name** | 控制器集成、报告生成与导出 |
-| **Source Files** | `controllers/__init__.py`, `controllers/app_controller.py`, `controllers/analysis_controller.py`, `controllers/export_controller.py`, `report/__init__.py`, `report/html_report.py`, `report/templates/base.html`, `report/templates/report.html`, `utils/i18n.py` |
+| **Source Files** | `controllers/__init__.py`, `controllers/app_controller.py`, `controllers/import_controller.py`, `controllers/detect_controller.py`, `controllers/cluster_controller.py`, `controllers/report_controller.py`, `controllers/analysis_controller.py`, `controllers/export_controller.py`, `report/__init__.py`, `report/html_report.py`, `report/templates/base.html`, `report/templates/report.html`, `utils/i18n.py` |
 | **Dependencies** | T03, T04 |
 | **Priority** | P0（AppController, ExportController, export_csv 为 P0），P1（AnalysisController 异步线程, HtmlReportGenerator, i18n 基础设施为 P1） |
-| **描述** | 将所有模块串联为可运行应用。`AppController`：主控制器，持有所有 Model、View、算法实例的引用，连接所有 PyQt 信号/槽，实现 `import_files` → `run_detection` → `run_clustering` → `generate_report` 完整工作流。`AnalysisController`（P1）：使用 QThread 将耗时的检测/聚类计算移到后台线程，通过信号回传进度和结果，防止 UI 冻结。`ExportController`：结果 CSV 导出，包含通道名、时间段、异常分数、聚类标签等列。`HtmlReportGenerator`（P1）：Jinja2 模板引擎渲染 HTML 报告，包含概览、检测结果表格、聚类可视化图片（Matplotlib savefig → base64 嵌入）、参数摘要。`i18n.py`：准备 `_()` 翻译函数框架，为 P2 中英文切换预留基础设施。 |
+| **描述** | 将所有模块串联为可运行应用。`AppController`：组合各业务控制器并连接 PyQt 信号/槽，实现 `import_files` → `run_detection` → `run_clustering` → `generate_report` 完整工作流。`ImportController`、`DetectController`、`ClusterController`、`ReportController` 分别负责导入、检测、聚类和报告/导出。`AnalysisController`（P1）：使用 QThread 将耗时的检测/聚类计算移到后台线程，通过信号回传进度和结果，防止 UI 冻结。`ExportController`：结果 CSV 导出，包含通道名、时间段、异常分数、聚类标签等列。`HtmlReportGenerator`（P1）：Jinja2 模板引擎渲染 HTML 报告，包含概览、检测结果表格、聚类可视化图片（Matplotlib savefig → base64 嵌入）、特征贡献度排名和参数摘要。`i18n.py`：准备 `_()` 翻译函数框架，为 P2 中英文切换预留基础设施。 |
 
 ---
 

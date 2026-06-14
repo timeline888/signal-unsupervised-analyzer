@@ -10,6 +10,43 @@ from core.signal_io import SignalIO
 from tests.conftest import generate_sine_wave, generate_multi_channel_signal
 
 
+class TestSignalIOMat:
+    """MAT 文件读取测试"""
+
+    def test_load_mat_scalar_fs_and_column_vector(self):
+        """兼容 scipy savemat 常见的标量 fs 和列向量信号"""
+        from scipy.io import savemat
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            filepath = os.path.join(tmpdir, "column_signal.mat")
+            original = np.arange(100.0).reshape(-1, 1)
+            savemat(filepath, {"x": original, "fs": 1000.0})
+
+            io = SignalIO()
+            data, fs, _, meta = io.load_mat(filepath)
+
+            assert data.shape == (1, 100)
+            assert fs == 1000.0
+            assert meta["mat_variable"] == "x"
+            np.testing.assert_array_equal(data[0], original.ravel())
+
+    def test_load_mat_samples_by_channels_transposes(self):
+        """MAT 中常见的 (n_samples, n_channels) 数据转为内部通道优先格式"""
+        from scipy.io import savemat
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            filepath = os.path.join(tmpdir, "multi_channel.mat")
+            original = np.arange(300.0).reshape(100, 3)
+            savemat(filepath, {"acc": original, "Fs": np.array([[2000.0]])})
+
+            io = SignalIO()
+            data, fs, _, _ = io.load_mat(filepath)
+
+            assert data.shape == (3, 100)
+            assert fs == 2000.0
+            np.testing.assert_array_equal(data, original.T)
+
+
 class TestSignalIOCsv:
     """CSV 读写测试"""
 
